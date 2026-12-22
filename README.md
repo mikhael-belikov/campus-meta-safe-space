@@ -1,137 +1,65 @@
-# Campus Meta Safe Space
+# ADDA — A Digital Common Room
 
-A gamified campus meta-safe-space platform — UCD/UX final project featuring real-time 3D scene rendering, procedural blob character customization, task/streak leaderboards, and per-user UI/theme customization.
+**Live:** [https://mikhael-belikov.github.io/campus-meta-safe-space/](https://mikhael-belikov.github.io/campus-meta-safe-space/)
 
-## Quick Start
+A gamified campus digital common room platform for the **École Intuit Lab Delhi / JSID UCD/UX** final project. Create, connect, play & belong.
+
+## Quick Start for Evaluators
+
+1. Open the live URL above
+2. Click **Demo Student** or **Demo Teacher** for instant login
+3. Customize your blob avatar in the Avatar Studio, or skip to Home
+4. Click the **HUB** button to enter the 3D Art Nouveau Lounge
+5. Open the **Task Table** drawer, post an entry, vote, then click **Quick Preview** to watch the winner reveal animation
+
+## Run Locally
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173) in your browser.
+Then open [http://localhost:5173](http://localhost:5173)
 
-## Tech Stack
+## Features
 
-| Layer | Technology |
-|-------|-----------|
-| Frontend Core | React 19 + TypeScript + Vite |
-| 3D Rendering | Three.js + React Three Fiber + Drei |
-| State Management | Zustand (with localStorage persist) |
-| Styling | Tailwind CSS + CSS Custom Properties |
-| Icons | Lucide React |
-| Backend (Stubbed) | Service layer ready for Supabase |
+- **Login/Signup** — `@js-instituteofdesign.com` email validation with demo fill buttons
+- **Animated Splash** — Cobalt → Periwinkle → Sage color morph with click-to-skip
+- **Avatar Studio** — 667-vertex sculptable blob with 5 shape presets, 6 sculpt brushes, colors, finishes, eye styles, accessories, and one-click randomizer
+- **Customizable Home** — 10 social widgets, theme presets, font switcher, custom buttons, background upload, per-user localStorage persistence
+- **3D Art Nouveau Hub** — Procedural rotunda lounge with stained glass windows, curved sofas, coffee table, CCTV camera, pendant lights, and indoor plants
+- **Daily Task System** — Roll-number-based task rotation (Art/Doodle/Quote/Photography/Poster/Story of the Day) with blind voting and anonymous mode
+- **Winner/Loser Reveal** — Winner sleeps on intact sofa with crown + zzz; losers faint and seep into torn sofa one-by-one with CCTV laser beam
+- **10 Social Widgets** — Random Charcha, Mystery Box, This or That, Creative Challenges, Art of the Day, Random Creative Pairing, Cohort Bingo, Events & Meetups, People Discovery, Creative Showcase & Memory Look Back
 
 ## Architecture
 
 ```
 src/
-├── avatar/              # Blob character system
-│   ├── BlobMesh.tsx       # Subdivided icosphere with vertex displacement
-│   ├── BlobEyes.tsx       # Eye/pupil rendering
-│   ├── BlobCharacter.tsx  # Composed character group
-│   ├── SculptToolbar.tsx  # Sculpt tools UI (Inflate, Pinch, Smooth, Flatten, Reset)
-│   └── randomize.ts       # Seeded random avatar generator
-│
-├── scene/               # 3D campus lounge environment
-│   ├── CampusScene.tsx    # Main R3F Canvas + zone composition
-│   ├── SofaA.tsx          # Winner's Lounge (1st place)
-│   ├── WaterZone.tsx      # Deep Water / Flush Zone (animated shader)
-│   ├── PuffChairs.tsx     # Runner-up seats
-│   ├── Floor.tsx          # Ground plane
-│   └── Lighting.tsx       # Ambient, directional, point & spot lights
-│
-├── tasks/               # Hero Objective Engine
-│   ├── TaskPanel.tsx      # Task list with deadlines, streaks, completion
-│   └── LeaderboardPanel.tsx # Live leaderboard with zone assignments
-│
-├── components/hud/      # Customizable home overlay
-│   ├── HudOverlay.tsx     # Widget container driven by layout JSON
-│   └── ThemeCustomizer.tsx # Color picker, widget toggles, custom buttons
-│
-├── modules/             # Course-inclusive modular slots
-│   ├── registry.ts        # Module manifest registry
-│   ├── game-art/          # Blob sculpting studio (active)
-│   ├── dpd-viscom/        # Layout builder & theme customizer (active)
-│   ├── interior-design/   # Room/prop placement (stub)
-│   ├── animation-motion/  # Blob animations (stub)
-│   └── advertising/       # Campus boards & social widgets (stub)
-│
-├── stores/              # Zustand state (persisted to localStorage)
-│   ├── avatarStore.ts     # Avatar state, sculpt tools, colors
-│   ├── taskStore.ts       # Tasks, score, streak, leaderboard
-│   └── layoutStore.ts     # Widget visibility, theme, custom buttons
-│
-├── services/
-│   └── api.ts             # Stubbed Supabase service layer
-│
-├── workers/
-│   └── sculptWorker.ts    # Off-thread geometry kernel (WASM boundary ready)
-│
-└── types/
-    └── index.ts           # Shared TypeScript interfaces
+  store/           Zustand stores (auth, avatar, layout, task, social, app)
+  avatar/          BlobMesh, BlobCharacter, presets, sculpting, randomizer
+  scene/           Procedural CanvasTexture generators, Art Nouveau Room
+  components/
+    screens/       Login, Splash, AvatarStudio, Home, Hub
+    social/        All 10 prototype social feature widgets
+  data/            Mock JSID cohort data (18 students + teachers)
+  types/           Shared TypeScript interfaces
 ```
 
-## Zone System
+## Course Module Slots
 
-Players are automatically assigned to zones based on leaderboard rank:
+| Module | Course | Status |
+|--------|--------|--------|
+| `game-art/` | GAD | Active (Avatar Studio) |
+| `dpd-viscom/` | DPD/VC | Active (Home Customizer) |
+| `interior-design/` | INT | Active (3D Lounge + Mood Switcher) |
+| `animation-motion/` | Animation | Stub (custom emotes hook) |
+| `advertising/` | Advertising | Stub (campus posters hook) |
 
-| Zone | Rank | 3D Location |
-|------|------|-------------|
-| **Sofa A** (Winner's Lounge) | #1 | Elevated sofa with gold crown |
-| **Puff Chairs** (Runners-Up) | #2–#3 | Bean-bag style seating |
-| **Sofa B** (Deep Water) | #4+ | Submerged/flooded water zone |
+## Tech Stack
 
-## Blob Avatar
-
-- **Sculpting**: Click on the blob to inflate, pinch, smooth, or flatten vertices in real-time
-- **Randomize**: One-click deterministic generation from a seed (body shape, colors, accessories)
-- **Colors**: Body color and eye color pickers
-- **Export**: Avatar state serializes as lightweight JSON (seed + displacements + colors + accessories)
-
-## HUD Customization
-
-- Toggle widgets on/off (Leaderboard, Tasks, Avatar, Deadlines)
-- Change all theme colors (background, surface, primary, secondary, accent, text)
-- Add/remove custom buttons
-- All preferences persist locally via Zustand + localStorage
-
-## Adding a New Module
-
-1. Create a folder under `src/modules/<module-id>/`
-2. Add an entry to `MODULE_REGISTRY` in `src/modules/registry.ts`
-3. Export your main component from the module's `index.ts`
-4. Wire it into the HUD or scene as needed
-
-## WASM Sculpting Kernel (Future)
-
-A `sculptWorker.ts` provides the off-main-thread geometry integration boundary. For heavier sculpting (marching cubes, real-time carving), replace it with a Rust WASM module:
-
-```
-crates/
-└── blob-sculpt/     # Rust crate via wasm-pack (optional)
-    ├── Cargo.toml
-    └── src/lib.rs
-```
-
-## Backend Integration (Future)
-
-The `src/services/api.ts` service layer is structured for Supabase:
-- **Auth**: Sign in/up/out
-- **Tasks**: List and complete
-- **Leaderboard**: Fetch rankings
-- **Avatar**: Save/load JSON blobs
-
-## Scripts
-
-```bash
-npm run dev       # Start dev server
-npm run build     # Production build
-npm run preview   # Preview production build
-npm run typecheck # Run TypeScript type checking
-npm run lint      # Run OxLint
-```
-
-## License
-
-MIT
+- React 19 + TypeScript + Vite
+- Three.js + React Three Fiber v9 + Drei
+- Zustand with localStorage persistence
+- Tailwind CSS v4
+- GitHub Pages via GitHub Actions

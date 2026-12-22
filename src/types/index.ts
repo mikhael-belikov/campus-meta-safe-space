@@ -1,80 +1,117 @@
-export interface AvatarState {
-  seed: number;
-  displacements: number[];
-  color: string;
-  eyeColor: string;
-  accessories: string[];
-  expression: 'happy' | 'neutral' | 'surprised' | 'drowning';
-}
+export type Role = 'Student' | 'Teacher'
+export type Screen = 'login' | 'splash' | 'avatar-studio' | 'home' | 'hub'
+export type EyeStyle = 'classic' | 'sleepy' | 'sparkle' | 'wink' | 'determined'
+export type MouthStyle = 'smile' | 'open' | 'cat' | 'line' | 'surprised'
+export type Accessory = 'none' | 'sprout' | 'crown' | 'glasses' | 'headphones' | 'beret' | 'bowtie' | 'halo'
+export type BlobPreset = 'round' | 'drop' | 'cube' | 'star' | 'tall'
+export type SculptTool = 'inflate' | 'pinch' | 'smooth' | 'flatten' | 'grab' | 'reset'
+export type BlobFinish = 'matte' | 'jelly' | 'iridescent'
+export type MoodMode = 'dreamscape' | 'dim-eerie'
+export type TaskCategory = 'art' | 'doodle' | 'quote' | 'photography' | 'poster' | 'story'
 
-export interface Task {
-  id: string;
-  title: string;
-  description: string;
-  module: string;
-  deadline: number;
-  completed: boolean;
-  points: number;
+export interface AvatarState {
+  preset: BlobPreset
+  displacements: number[]
+  color: string
+  finish: BlobFinish
+  eyeStyle: EyeStyle
+  eyeColor: string
+  mouthStyle: MouthStyle
+  accessory: Accessory
+  hasBlush: boolean
+  hasSprout: boolean
 }
 
 export interface UserProfile {
-  id: string;
-  name: string;
-  avatar: AvatarState;
-  score: number;
-  streak: number;
-  completedTasks: string[];
-  zone: 'sofa-a' | 'puff-chair' | 'sofa-b';
+  id: string
+  email: string
+  username: string
+  role: Role
+  rollNumber: number
+  avatar: AvatarState
+  chaiPoints: number
+  dailyStreak: number
+  anonymous: boolean
+  joinedAt: number
+  course: string
 }
 
-export interface LeaderboardEntry {
-  userId: string;
-  name: string;
-  score: number;
-  streak: number;
-  zone: 'sofa-a' | 'puff-chair' | 'sofa-b';
+export interface TaskEntry {
+  userId: string
+  username: string
+  avatar: AvatarState
+  text: string
+  imageDataUrl?: string
+  votes: number
+  votedBy: string[]
+  timestamp: number
 }
 
-export interface HudWidget {
-  id: string;
-  type: 'leaderboard' | 'tasks' | 'avatar' | 'timer' | 'custom';
-  label: string;
-  visible: boolean;
-  order: number;
+export interface DailyTask {
+  category: TaskCategory
+  prompt: string
+  date: string
+  entries: TaskEntry[]
+  winnerId?: string
+  revealed: boolean
 }
 
-export interface ThemeConfig {
-  bg: string;
-  surface: string;
-  primary: string;
-  secondary: string;
-  accent: string;
-  text: string;
-  textMuted: string;
-  backgroundImage?: string;
+export interface ChatThread {
+  id: string
+  author: string
+  authorAvatar: AvatarState
+  text: string
+  upvotes: number
+  anonymous: boolean
+  replies: { id: string; author: string; text: string; timestamp: number }[]
+  timestamp: number
+}
+
+export interface BingoCell {
+  text: string
+  completed: boolean
+}
+
+export interface EventItem {
+  id: string
+  title: string
+  date: string
+  location: string
+  rsvped: boolean
+  attendees: number
+}
+
+export interface ThemePreset {
+  name: string
+  bg: string
+  surface: string
+  accent: string
+  text: string
+}
+
+export interface WidgetConfig {
+  id: string
+  name: string
+  visible: boolean
+  order: number
 }
 
 export interface LayoutConfig {
-  widgets: HudWidget[];
-  theme: ThemeConfig;
-  customButtons: CustomButton[];
+  theme: string
+  accentColor: string
+  bgColor: string
+  fontFamily: string
+  bgImage?: string
+  widgets: WidgetConfig[]
+  hubButtonColor: string
+  hubButtonSize: 'sm' | 'md' | 'lg'
+  hubButtonPosition: number
+  customButtons: { id: string; label: string; color: string; link: string }[]
 }
-
-export interface CustomButton {
-  id: string;
-  label: string;
-  icon?: string;
-  action: string;
-  color: string;
-}
-
-export type SculptTool = 'inflate' | 'pinch' | 'smooth' | 'flatten' | 'reset';
 
 export interface ModuleManifest {
-  id: string;
-  name: string;
-  description: string;
-  icon: string;
-  enabled: boolean;
-  route: string;
+  id: string
+  name: string
+  course: string
+  enabled: boolean
 }
