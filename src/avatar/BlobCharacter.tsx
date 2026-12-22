@@ -1,162 +1,164 @@
-import { useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
-import { Html } from '@react-three/drei'
+import { useEffect, useMemo, useRef, type RefObject } from 'react'
+import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
-import { BlobMesh } from './BlobMesh'
-import type { AvatarState, SculptTool } from '../types'
+import { makeCanvas, once, softDot, toTexture } from '../lib/procedural'
+import type { AvatarState, FaceMode } from '../types'
+import { BlobMesh, FUR, Fur, useBodyMaterial, type Quality } from './BlobMesh'
+import { Face } from './Face'
+import { applyDisplacements, createBody, findAnchors, type Anchors } from './geometry'
+import { Accessory, HeldProp } from './Props'
 
-interface Props {
-  avatar: AvatarState
-  position?: [number, number, number]
-  name?: string
-  showName?: boolean
-  anonymous?: boolean
-  sculptTool?: SculptTool
-  brushSize?: number
-  brushStrength?: number
-  onSculpt?: (d: number[]) => void
-  interactive?: boolean
-  squishable?: boolean
-  sleeping?: boolean
-  fainting?: boolean
-  seeping?: boolean
-  crowned?: boolean
-  onClick?: () => void
+const FOOT_LIFT = 0.03
+
+/** Shared mutable motion state; scene controllers write to it every frame. */
+export interface BlobRig {
+  squash: number
+  velocity: number
+  gaze: THREE.Vector2
 }
 
-function BlobEyes({ avatar, sleeping }: { avatar: AvatarState; sleeping?: boolean }) {
-  const leftRef = useRef<THREE.Group>(null)
-  const rightRef = useRef<THREE.Group>(null)
-  const blinkRef = useRef(0)
+export const createRig = (): BlobRig => ({ squash: 0, velocity: 0, gaze: new THREE.Vector2() })
+export const poke = (rig: BlobRig, force = 4.6) => { rig.velocity -= force }
 
-  useFrame((state) => {
-    blinkRef.current += 0.016
-    const blink = Math.sin(blinkRef.current * 0.8) > 0.98 ? 0.1 : 1
-    const sy = sleeping ? 0.12 : blink
-    leftRef.current?.scale.set(1, sy, 1)
-    rightRef.current?.scale.set(1, sy, 1)
-    if (!sleeping) {
-      const mx = Math.sin(state.clock.elapsedTime * 0.5) * 0.008
-      leftRef.current?.position.set(-0.11, 0.08, 0.34 + mx)
-      rightRef.current?.position.set(0.11, 0.08, 0.34 + mx)
-    }
+export function useBlobBody(preset: AvatarState['preset'], displacements: number[]) {
+  const geometry = useMemo(() => createBody(preset), [preset])
+  useEffect(() => () => geometry.dispose(), [geometry])
+  const anchors = useMemo(() => {
+    applyDisplacements(geometry, displacements)
+    return findAnchors(geometry)
+  }, [geometry, displacements])
+  return { geometry, anchors }
+}
+
+const footGeo = once(() => {
+  const g = new THREE.SphereGeometry(0.088, 18, 14).scale(0.95, 0.62, 1.2)
+  g.setAttribute('aDir', g.attributes.normal.clone())
+  return g
+})
+const armGeo = once(() => {
+  const g = new THREE.SphereGeometry(0.058, 16, 12).scale(1, 1.3, 0.95)
+  g.setAttribute('aDir', g.attributes.normal.clone())
+  return g
+})
+
+function Limbs({ avatar, material, anchors, quality }: { avatar: AvatarState; material: THREE.Material; anchors: Anchors; quality: Quality }) {
+  const fur = avatar.finish === 'plush'
+  const base = anchors.bottom
+  const holding = avatar.prop !== 'none'
+  const w = anchors.halfWidth(-0.1)
+  const arms = ([-1, 1] as const).map(s => {
+    const reach = avatar.prop === 'laptop' || (holding && s === 1)
+    const hand = s === 1 ? anchors.handR.position : anchors.handL.position
+    return reach
+      ? { s, position: [hand.x + s * (avatar.prop === 'laptop' ? -0.03 : 0.045), -0.15, hand.z + 0.02] as const, tilt: s * 0.7 }
+      : { s, position: [s * w * 0.97, -0.095, 0.07] as const, tilt: s * 0.62 }
   })
-
-  const eyeSize = 0.045
   return (
-    <>
-      <group ref={leftRef} position={[-0.11, 0.08, 0.34]}>
-        <mesh><sphereGeometry args={[eyeSize, 12, 12]} /><meshStandardMaterial color="white" /></mesh>
-        <mesh position={[0, 0, 0.02]}><sphereGeometry args={[eyeSize * 0.55, 10, 10]} /><meshStandardMaterial color={avatar.eyeColor} /></mesh>
-        <mesh position={[0.01, 0.015, 0.038]}><sphereGeometry args={[0.008, 6, 6]} /><meshStandardMaterial color="white" emissive="white" emissiveIntensity={0.5} /></mesh>
-      </group>
-      <group ref={rightRef} position={[0.11, 0.08, 0.34]}>
-        <mesh><sphereGeometry args={[eyeSize, 12, 12]} /><meshStandardMaterial color="white" /></mesh>
-        <mesh position={[0, 0, 0.02]}><sphereGeometry args={[eyeSize * 0.55, 10, 10]} /><meshStandardMaterial color={avatar.eyeColor} /></mesh>
-        <mesh position={[0.01, 0.015, 0.038]}><sphereGeometry args={[0.008, 6, 6]} /><meshStandardMaterial color="white" emissive="white" emissiveIntensity={0.5} /></mesh>
-      </group>
-      {avatar.hasBlush && (
-        <>
-          <mesh position={[-0.18, -0.02, 0.3]}><sphereGeometry args={[0.04, 8, 8]} /><meshStandardMaterial color="#ff9fbb" transparent opacity={0.4} /></mesh>
-          <mesh position={[0.18, -0.02, 0.3]}><sphereGeometry args={[0.04, 8, 8]} /><meshStandardMaterial color="#ff9fbb" transparent opacity={0.4} /></mesh>
-        </>
-      )}
-      <mesh position={[0, -0.06, 0.36]}><sphereGeometry args={[0.02, 8, 8]} /><meshStandardMaterial color="#c44" /></mesh>
-    </>
-  )
-}
-
-function Sprout() {
-  return (
-    <group position={[0, 0.42, 0]}>
-      <mesh position={[0, 0.03, 0]}><cylinderGeometry args={[0.008, 0.008, 0.06, 6]} /><meshStandardMaterial color="#4a8c3f" /></mesh>
-      <mesh position={[-0.02, 0.07, 0]}><sphereGeometry args={[0.025, 8, 8]} /><meshStandardMaterial color="#6bbf59" /></mesh>
-      <mesh position={[0.02, 0.065, 0]}><sphereGeometry args={[0.02, 8, 8]} /><meshStandardMaterial color="#7dd66a" /></mesh>
-    </group>
-  )
-}
-
-function Crown() {
-  return (
-    <group position={[0, 0.44, 0]}>
-      <mesh><cylinderGeometry args={[0.08, 0.1, 0.06, 5]} /><meshStandardMaterial color="#ffd700" metalness={0.8} roughness={0.2} /></mesh>
-      {[0, 1, 2, 3, 4].map(i => (
-        <mesh key={i} position={[Math.sin(i * Math.PI * 2 / 5) * 0.07, 0.05, Math.cos(i * Math.PI * 2 / 5) * 0.07]}>
-          <coneGeometry args={[0.015, 0.04, 4]} /><meshStandardMaterial color="#ffd700" metalness={0.8} roughness={0.2} />
-        </mesh>
+    <group>
+      {avatar.preset !== 'star' && [-1, 1].map(s => (
+        <group key={s} position={[s * 0.135, base + 0.022, 0.155]} rotation={[0, s * 0.3, 0]}>
+          <mesh geometry={footGeo()} material={material} castShadow receiveShadow />
+          {fur && <Fur geometry={footGeo()} color={avatar.color} quality={quality} scale={0.5} />}
+        </group>
+      ))}
+      {avatar.preset !== 'star' && arms.map(({ s, position, tilt }) => (
+        <group key={s} position={position} rotation={[0, 0, tilt]}>
+          <mesh geometry={armGeo()} material={material} castShadow receiveShadow />
+          {fur && <Fur geometry={armGeo()} color={avatar.color} quality={quality} scale={0.5} />}
+        </group>
       ))}
     </group>
   )
 }
 
-function Zzz({ visible }: { visible: boolean }) {
+const zMaterial = once(() => {
+  const { canvas, ctx } = makeCanvas(128)
+  ctx.font = '800 112px Nunito, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.lineWidth = 12
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = 'rgba(42,20,50,0.75)'
+  ctx.strokeText('z', 64, 58)
+  ctx.fillStyle = '#FFF6E4'
+  ctx.fillText('z', 64, 58)
+  return toTexture(canvas, { srgb: true, clamp: true })
+})
+
+function Snooze() {
   const ref = useRef<THREE.Group>(null)
-  useFrame((state) => {
-    if (!ref.current || !visible) return
-    ref.current.children.forEach((c, i) => {
-      c.position.y = 0.5 + Math.sin(state.clock.elapsedTime * 0.5 + i) * 0.1 + i * 0.15
-      c.position.x = 0.2 + i * 0.08
-      ;(c as THREE.Mesh).material = new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.6 - i * 0.15 })
+  const materials = useMemo(() => [0, 1, 2].map(() => new THREE.SpriteMaterial({ map: zMaterial(), transparent: true, depthWrite: false })), [])
+  useEffect(() => () => materials.forEach(m => m.dispose()), [materials])
+  useFrame(({ clock }) => {
+    ref.current?.children.forEach((s, i) => {
+      const t = (clock.elapsedTime * 0.26 + i / 3) % 1
+      s.position.set(0.2 + t * 0.34 + Math.sin(t * 7) * 0.035, 0.62 + t * 0.62, 0.15)
+      s.scale.setScalar(0.1 + t * 0.13)
+      materials[i].opacity = Math.sin(t * Math.PI) ** 0.7
+      materials[i].rotation = Math.sin(t * 5) * 0.2 - 0.1
     })
   })
-  if (!visible) return null
+  return <group ref={ref}>{materials.map((m, i) => <sprite key={i} material={m} />)}</group>
+}
+
+interface Props {
+  avatar: AvatarState
+  quality?: Quality
+  face?: FaceMode
+  crowned?: boolean
+  asleep?: boolean
+  rig?: RefObject<BlobRig>
+  handlers?: Record<string, (e: ThreeEvent<PointerEvent>) => void>
+}
+
+/** A blob standing on y = 0. Position and hop it from a parent group. */
+export function BlobCharacter({ avatar, quality = 'lobby', face, crowned = false, asleep = false, rig: external, handlers }: Props) {
+  const own = useRef<BlobRig>(null!)
+  if (own.current === null) own.current = createRig()
+  const rig = external ?? own
+  const gaze = useRef(rig.current.gaze)
+  const body = useRef<THREE.Group>(null)
+  const seed = useMemo(() => Math.random() * 10, [])
+  const { geometry, anchors } = useBlobBody(avatar.preset, avatar.displacements)
+  const material = useBodyMaterial(avatar)
+  const lift = avatar.finish === 'plush' ? FUR[quality].length * 0.5 : 0.002
+  const mode = face ?? (asleep ? 'sleepy' : avatar.expression)
+
+  useFrame(({ clock }, delta) => {
+    if (!body.current) return
+    const dt = Math.min(delta, 1 / 30), r = rig.current
+    r.velocity += (-240 * r.squash - 11 * r.velocity) * dt
+    r.squash += r.velocity * dt
+    const breath = Math.sin(clock.elapsedTime * (asleep ? 1.3 : 2.3) + seed) * (asleep ? 0.035 : 0.014)
+    const y = THREE.MathUtils.clamp(1 + r.squash + breath, 0.45, 1.5), xz = 1 / Math.sqrt(y)
+    body.current.scale.set(xz, y, xz)
+  })
+
   return (
-    <group ref={ref}>
-      <Html position={[0.3, 0.6, 0]} style={{ color: 'white', fontSize: '14px', fontWeight: 'bold', opacity: 0.7, pointerEvents: 'none' }}>z</Html>
-      <Html position={[0.4, 0.75, 0]} style={{ color: 'white', fontSize: '18px', fontWeight: 'bold', opacity: 0.5, pointerEvents: 'none' }}>z</Html>
-      <Html position={[0.5, 0.9, 0]} style={{ color: 'white', fontSize: '22px', fontWeight: 'bold', opacity: 0.3, pointerEvents: 'none' }}>z</Html>
+    <group>
+      <group ref={body}>
+        <group position={[0, -anchors.bottom + FOOT_LIFT, 0]}>
+          <BlobMesh geometry={geometry} avatar={avatar} quality={quality} material={material} handlers={handlers} />
+          <Limbs avatar={avatar} material={material} anchors={anchors} quality={quality} />
+          <Face anchors={anchors} mode={mode} mouth={avatar.mouthStyle} blush={avatar.hasBlush} lift={lift} gaze={gaze} />
+          <Accessory id={crowned ? 'crown' : avatar.accessory} anchors={anchors} lift={lift} />
+          {!asleep && <HeldProp id={avatar.prop} anchors={anchors} lift={lift} />}
+        </group>
+      </group>
+      {asleep && <Snooze />}
     </group>
   )
 }
 
-export function BlobCharacter({
-  avatar, position = [0, 0, 0], name, showName = false, anonymous = false,
-  sculptTool, brushSize, brushStrength, onSculpt, interactive = false,
-  squishable = false, sleeping = false, fainting = false, seeping = false,
-  crowned = false, onClick,
-}: Props) {
-  const groupRef = useRef<THREE.Group>(null)
+const shadowMat = once(() => new THREE.MeshBasicMaterial({ map: softDot(), color: '#1D0B1F', transparent: true, opacity: 0.62, depthWrite: false }))
 
-  useFrame((_, delta) => {
-    if (!groupRef.current) return
-    if (sleeping) {
-      groupRef.current.scale.y = THREE.MathUtils.lerp(groupRef.current.scale.y, 0.75, delta * 2)
-      groupRef.current.scale.x = THREE.MathUtils.lerp(groupRef.current.scale.x, 1.15, delta * 2)
-      groupRef.current.scale.z = THREE.MathUtils.lerp(groupRef.current.scale.z, 1.15, delta * 2)
-    } else if (fainting) {
-      groupRef.current.rotation.z = THREE.MathUtils.lerp(groupRef.current.rotation.z, Math.PI / 4, delta * 2)
-    } else if (seeping) {
-      groupRef.current.scale.y = THREE.MathUtils.lerp(groupRef.current.scale.y, 0.14, delta)
-      groupRef.current.scale.x = THREE.MathUtils.lerp(groupRef.current.scale.x, 1.55, delta)
-      groupRef.current.scale.z = THREE.MathUtils.lerp(groupRef.current.scale.z, 1.55, delta)
-      groupRef.current.position.y = THREE.MathUtils.lerp(groupRef.current.position.y, position[1] - 0.48, delta)
-    }
-  })
-
+/** Soft contact shadow; scale it down as the blob leaves the ground. */
+export function BlobShadow({ innerRef }: { innerRef?: RefObject<THREE.Mesh | null> }) {
+  const material = useMemo(() => shadowMat().clone(), [])
+  useEffect(() => () => material.dispose(), [material])
   return (
-    <group ref={groupRef} position={position}>
-      <BlobMesh avatar={avatar} sculptTool={sculptTool} brushSize={brushSize}
-        brushStrength={brushStrength} onSculpt={onSculpt} interactive={interactive}
-        squishable={squishable} onClick={onClick} />
-      <BlobEyes avatar={avatar} sleeping={sleeping || fainting} />
-      {avatar.hasSprout && avatar.accessory !== 'crown' && !crowned && <Sprout />}
-      {(avatar.accessory === 'crown' || crowned) && <Crown />}
-      <Zzz visible={sleeping} />
-      {showName && name && (
-        <Html position={[0, 0.55, 0]} center style={{ pointerEvents: 'none' }}>
-          <div style={{
-            background: 'rgba(50,21,61,0.8)', backdropFilter: 'blur(8px)',
-            padding: '2px 10px', borderRadius: 8, fontSize: 11, fontWeight: 700,
-            color: '#f0e6f6', whiteSpace: 'nowrap', fontFamily: 'Nunito, sans-serif',
-          }}>
-            {anonymous ? `Anon #${name.length}` : name}
-          </div>
-        </Html>
-      )}
-      <mesh position={[0.12, 0.3, 0.2]} rotation={[0, 0, Math.PI / 6]}>
-        <planeGeometry args={[0.06, 0.015]} />
-        <meshStandardMaterial color="white" emissive="white" emissiveIntensity={0.3} transparent opacity={0.6} />
-      </mesh>
-    </group>
+    <mesh ref={innerRef} rotation={[-Math.PI / 2, 0, 0]} material={material} renderOrder={1}>
+      <planeGeometry args={[1.12, 1.02]} />
+    </mesh>
   )
 }

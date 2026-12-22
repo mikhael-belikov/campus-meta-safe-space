@@ -1,11 +1,15 @@
-import { useEffect } from 'react'
-import { useAppStore } from './store/appStore'
-import { useAuthStore } from './store/authStore'
+import { lazy, Suspense, useEffect } from 'react'
+import { Grain } from './components/ui/Grain'
+import { HomeScreen } from './components/screens/HomeScreen'
 import { LoginScreen } from './components/screens/LoginScreen'
 import { SplashScreen } from './components/screens/SplashScreen'
-import { AvatarStudioScreen } from './components/screens/AvatarStudioScreen'
-import { HomeScreen } from './components/screens/HomeScreen'
-import { HubScreen } from './components/screens/HubScreen'
+import { useAppStore } from './store/appStore'
+import { useAuthStore } from './store/authStore'
+
+const AvatarStudioScreen = lazy(() => import('./components/screens/AvatarStudioScreen'))
+const HubScreen = lazy(() => import('./components/screens/HubScreen'))
+
+const Loading = ({ label }: { label: string }) => <div className="loading display" role="status">{label}</div>
 
 export default function App() {
   const screen = useAppStore(s => s.screen)
@@ -13,18 +17,19 @@ export default function App() {
   const user = useAuthStore(s => s.user)
 
   useEffect(() => {
-    if (user) {
-      setScreen(user.avatar.displacements.length > 0 ? 'home' : 'avatar-studio')
-    }
-  }, [])
+    const u = useAuthStore.getState().user
+    if (u) setScreen(u.onboarded ? 'home' : 'avatar-studio')
+  }, [setScreen])
 
   return (
-    <div style={{ width: '100%', height: '100%' }}>
-      {screen === 'login' && <LoginScreen />}
+    <>
+      {(screen === 'login' || !user) && screen !== 'splash' && <LoginScreen />}
       {screen === 'splash' && <SplashScreen />}
-      {screen === 'avatar-studio' && user && <AvatarStudioScreen />}
-      {screen === 'home' && user && <HomeScreen />}
-      {screen === 'hub' && user && <HubScreen />}
-    </div>
+      {user && screen === 'avatar-studio' && <Suspense fallback={<Loading label="Warming up the clay" />}><AvatarStudioScreen /></Suspense>}
+      {user && screen === 'home' && <HomeScreen />}
+      {user && screen === 'hub' && <Suspense fallback={<Loading label="Plumping the cushions" />}><HubScreen /></Suspense>}
+      <Grain />
+    </>
   )
 }
+

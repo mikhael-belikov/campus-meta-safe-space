@@ -1,76 +1,81 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
+import { ArrowRight } from 'lucide-react'
 import { useAppStore } from '../../store/appStore'
 import { useAuthStore } from '../../store/authStore'
+import type { Role } from '../../types'
+import { LoungeVignette } from '../ui/LoungeVignette'
+
+const DOMAIN = '@js-instituteofdesign.com'
 
 export function LoginScreen() {
   const [email, setEmail] = useState('')
   const [username, setUsername] = useState('')
-  const [role, setRole] = useState<'Student' | 'Teacher'>('Student')
+  const [role, setRole] = useState<Role>('Student')
   const [isSignup, setIsSignup] = useState(true)
-  const login = useAuthStore(s => s.login)
-  const user = useAuthStore(s => s.user)
+  const [error, setError] = useState<string | null>(null)
+  const signUp = useAuthStore(s => s.signUp)
+  const logIn = useAuthStore(s => s.logIn)
   const setScreen = useAppStore(s => s.setScreen)
 
-  const fillDemo = (r: 'Student' | 'Teacher') => {
-    setEmail(r === 'Student' ? 'demo.student@js-instituteofdesign.com' : 'demo.teacher@js-instituteofdesign.com')
-    setUsername(r === 'Student' ? 'DemoStudent' : 'DemoTeacher')
+  const fillDemo = (r: Role) => {
+    setEmail(`demo.${r.toLowerCase()}${DOMAIN}`)
+    setUsername(`Demo${r}`)
     setRole(r)
+    setIsSignup(true)
+    setError(null)
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (!email.endsWith('@js-instituteofdesign.com') || !username.trim()) return
-    if (user && !isSignup) {
-      setScreen(user.avatar.displacements.length > 0 ? 'home' : 'avatar-studio')
-      return
+    const address = email.trim().toLowerCase()
+    if (!address.endsWith(DOMAIN) || address.length === DOMAIN.length) return setError(`Use your college address. It ends in ${DOMAIN}`)
+    if (isSignup) {
+      if (!username.trim()) return setError('Pick a username. It is what your peers will see.')
+      signUp(address, username.trim().slice(0, 20), role)
+    } else if (!logIn(address)) {
+      return setError('No account with that email on this device. Sign up instead.')
     }
-    login(email, username.slice(0, 20), role)
     setScreen('splash')
   }
 
   return (
-    <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, #32153d 0%, #0818A8 50%, #32153d 100%)' }}>
-      <div className="glass-strong" style={{ width: 420, maxWidth: '90vw', borderRadius: 24, padding: 40 }}>
-        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 42, textAlign: 'center', marginBottom: 4, background: 'linear-gradient(90deg, #f08db8, #ffcf87, #9ACFC0)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-          ADDA
-        </h1>
-        <p style={{ textAlign: 'center', color: '#a89bb2', fontSize: 13, marginBottom: 24 }}>
-          A Digital Common Room — create, connect, play & belong
-        </p>
-        <p style={{ textAlign: 'center', fontSize: 11, color: '#7a458c', marginBottom: 20 }}>
-          École Intuit Lab Delhi / JSID
-        </p>
+    <main className="login">
+      <div className="login-art"><LoungeVignette /></div>
+      <section className="login-form">
+        <div className="login-inner">
+          <h1 className="login-mark">ADDA</h1>
+          <p className="login-line display">A digital common room. Create, connect, play and belong.</p>
 
-        <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
-          <button onClick={() => fillDemo('Student')} className="btn-glass" style={{ flex: 1, fontSize: 12 }}>
-            Demo Student
-          </button>
-          <button onClick={() => fillDemo('Teacher')} className="btn-glass" style={{ flex: 1, fontSize: 12 }}>
-            Demo Teacher
-          </button>
-        </div>
+          <form onSubmit={submit} noValidate>
+            <label className="label" htmlFor="email">College email</label>
+            <input id="email" className="field" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={`you${DOMAIN}`} aria-invalid={!!error} aria-describedby="login-error" />
+            {isSignup && (
+              <>
+                <label className="label" htmlFor="username">Username</label>
+                <input id="username" className="field" autoComplete="nickname" value={username} onChange={e => setUsername(e.target.value)} placeholder="Up to 20 characters" maxLength={20} />
+                <div className="login-roles" role="group" aria-label="I am a">
+                  {(['Student', 'Teacher'] as const).map(r => (
+                    <button key={r} type="button" className="choice" aria-pressed={role === r} onClick={() => setRole(r)}>{r}</button>
+                  ))}
+                </div>
+              </>
+            )}
+            <p id="login-error" className="login-error" role="alert">{error}</p>
+            <button type="submit" className="btn accent wide">{isSignup ? 'Sign up and enter' : 'Log in'} <ArrowRight size={17} aria-hidden /></button>
+          </form>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <input value={email} onChange={e => setEmail(e.target.value)} placeholder="you@js-instituteofdesign.com"
-            style={{ padding: '10px 14px', borderRadius: 10, border: '1px solid rgba(177,118,194,0.3)', background: 'rgba(30,16,40,0.6)', color: 'white', fontSize: 14 }} />
-          <input value={username} onChange={e => setUsername(e.target.value)} placeholder="Username (max 20 chars)" maxLength={20}
-            style={{ padding: '10px 14px', borderRadius: 10, border: '1px solid rgba(177,118,194,0.3)', background: 'rgba(30,16,40,0.6)', color: 'white', fontSize: 14 }} />
-          <div style={{ display: 'flex', gap: 8 }}>
-            {(['Student', 'Teacher'] as const).map(r => (
-              <button key={r} type="button" onClick={() => setRole(r)}
-                style={{ flex: 1, padding: 8, borderRadius: 10, border: role === r ? '2px solid #c89b54' : '1px solid rgba(177,118,194,0.3)', background: role === r ? 'rgba(200,155,84,0.2)' : 'transparent', color: 'white', cursor: 'pointer', fontWeight: role === r ? 700 : 400 }}>
-                {r}
-              </button>
-            ))}
+          <button type="button" className="link" onClick={() => { setIsSignup(!isSignup); setError(null) }}>
+            {isSignup ? 'Already have an account? Log in' : 'New here? Sign up'}
+          </button>
+
+          <div className="login-demo">
+            <span className="small soft">Just looking around?</span>
+            <button type="button" className="btn line small" onClick={() => fillDemo('Student')}>Demo Student</button>
+            <button type="button" className="btn line small" onClick={() => fillDemo('Teacher')}>Demo Teacher</button>
           </div>
-          <button type="submit" className="btn-primary" style={{ marginTop: 8, fontSize: 16, padding: '12px 24px' }}>
-            {isSignup ? 'Sign Up & Enter' : 'Log In'}
-          </button>
-        </form>
-        <button onClick={() => setIsSignup(!isSignup)} style={{ display: 'block', margin: '12px auto 0', background: 'none', border: 'none', color: '#b176c2', cursor: 'pointer', fontSize: 12 }}>
-          {isSignup ? 'Already have an account? Log in' : 'New here? Sign up'}
-        </button>
-      </div>
-    </div>
+        </div>
+      </section>
+    </main>
   )
 }
+

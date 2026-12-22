@@ -1,104 +1,126 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { ChatThread, BingoCell, EventItem } from '../types'
-import { MOCK_USERS, BINGO_PROMPTS, MOCK_EVENTS } from '../data/mockCohort'
+import { migrateAvatar } from '../avatar/randomize'
+import { BINGO_PROMPTS, MOCK_USERS, makeEvents } from '../data/mockCohort'
+import { dateKey, dayIndex } from '../lib/day'
+import { seededRng } from '../lib/rng'
+import type { BingoCell, ChatThread, Critique, EventItem } from '../types'
+
+interface DailyState {
+  day: string
+  mysteryRevealed: boolean
+  thisOrThatVote: 'A' | 'B' | null
+  challengeCompleted: boolean
+  pairing: { partnerId: string; theme: string } | null
+}
 
 interface SocialState {
   threads: ChatThread[]
   bingoGrid: BingoCell[]
   events: EventItem[]
-  mysteryRevealed: boolean
-  todayMystery: string
-  thisOrThatVote: 'A' | 'B' | null
-  thisOrThatA: number
-  thisOrThatB: number
-  challengeCompleted: boolean
-  pairingResult: { user1: string; user2: string; theme: string } | null
+  daily: DailyState
+  critiques: Record<string, Critique[]>
+  startDay: () => void
   addThread: (t: ChatThread) => void
   upvoteThread: (id: string) => void
-  replyThread: (id: string, reply: { id: string; author: string; text: string; timestamp: number }) => void
+  replyThread: (id: string, author: string, text: string) => void
   toggleBingo: (idx: number) => void
   rsvpEvent: (id: string) => void
   revealMystery: () => void
   voteThisOrThat: (choice: 'A' | 'B') => void
   completeChallenge: () => void
-  doPairing: (username: string) => void
+  doPairing: () => void
+  addCritique: (momentId: string, critique: Critique) => void
 }
 
 const MYSTERIES = [
-  'Draw your neighbor with your eyes closed!',
-  'Take a photo of something purple on campus',
-  'Write a haiku about your morning chai',
-  'Sketch the view from your favorite spot',
-  'Send an anonymous compliment to a classmate',
+  'Draw your neighbour with your eyes closed.', 'Photograph something purple on campus.',
+  'Write a haiku about your morning chai.', 'Sketch the view from your favourite spot.',
+  'Send an anonymous compliment to a classmate.',
 ]
-
-const THIS_OR_THAT_PAIRS = [
-  ['Figma', 'Sketch'], ['Morning Studio', 'Late Night Grind'], ['Serif', 'Sans-Serif'],
-  ['Illustration', 'Photography'], ['Print', 'Digital'],
-]
-
+const PAIRS = [['Figma', 'Paper'], ['Morning studio', 'Late-night grind'], ['Serif', 'Sans'], ['Illustration', 'Photography'], ['Print', 'Screen']]
 const CHALLENGES = [
-  'Create a mini poster in 10 minutes', 'Doodle a self-portrait blind',
-  'Design a logo using only circles', 'Make art from found objects on your desk',
+  'Make a mini poster in ten minutes.', 'Draw a self-portrait without looking down.',
+  'Design a logo using only circles.', 'Make art from what is on your desk.',
+]
+const THEMES = ['Redesign a street sign', 'A chai cup as a character', 'Campus in 2050', 'Your mood as a palette']
+
+const today = <T,>(list: T[]) => list[dayIndex() % list.length]
+export const todayMystery = () => today(MYSTERIES)
+export const todayPair = () => today(PAIRS)
+export const todayChallenge = () => today(CHALLENGES)
+export function todayPairVotes() {
+  const r = seededRng(dayIndex() * 31)
+  return { A: Math.floor(r() * 30) + 20, B: Math.floor(r() * 30) + 20 }
+}
+
+const freshDay = (): DailyState => ({
+  day: dateKey(), mysteryRevealed: false, thisOrThatVote: null, challengeCompleted: false, pairing: null,
+})
+
+const STARTERS = [
+  { text: 'Does anyone else find the lounge too cosy to sketch in? I keep falling asleep.', upvotes: 12, anonymous: false },
+  { text: 'Hot take: Comic Sans is underrated for playful brands.', upvotes: 7, anonymous: false },
+  { text: 'Looking for two honest people to tear my portfolio apart. Kindly.', upvotes: 15, anonymous: true },
+  { text: 'What if we ran a midnight design jam?', upvotes: 21, anonymous: false },
 ]
 
-function seeded(seed: number) { return ((seed * 16807) % 2147483647 - 1) / 2147483646 }
-const dayNum = Math.floor(Date.now() / 86400000)
+const initialThreads = (): ChatThread[] => STARTERS.map((t, i) => ({
+  ...t, id: `thread-${i}`, author: MOCK_USERS[i].username, authorAvatar: MOCK_USERS[i].avatar,
+  replies: i === 0 ? [{ id: 'r1', author: 'Zoya', text: 'The banquette is a trap. A velvet trap.', timestamp: Date.now() - 3600000 }] : [],
+  timestamp: Date.now() - (4 - i) * 7200000,
+}))
 
-export const useSocialStore = create<SocialState>()(persist((set, get) => ({
-  threads: MOCK_USERS.slice(0, 4).map((u, i) => ({
-    id: `thread-${i}`, author: u.username, authorAvatar: u.avatar,
-    text: ['Anybody else find the lounge lighting too dim for sketching?',
-      'Hot take: Comic Sans is underrated for playful brands',
-      'Looking for feedback on my portfolio — link in bio',
-      'What if JSID had a midnight design jam?'][i],
-    upvotes: Math.floor(seeded(i * 71) * 20), anonymous: i === 2,
-    replies: i === 0 ? [{ id: 'r1', author: 'Zoya', text: 'Yes! We need warmer bulbs', timestamp: Date.now() - 3600000 }] : [],
-    timestamp: Date.now() - (4 - i) * 7200000,
-  })),
-  bingoGrid: BINGO_PROMPTS.map(text => ({ text, completed: false })),
-  events: MOCK_EVENTS,
-  mysteryRevealed: false,
-  todayMystery: MYSTERIES[dayNum % MYSTERIES.length],
-  thisOrThatVote: null,
-  thisOrThatA: Math.floor(seeded(dayNum * 3) * 30) + 20,
-  thisOrThatB: Math.floor(seeded(dayNum * 7) * 30) + 20,
-  challengeCompleted: false,
-  pairingResult: null,
-
-  addThread: (t) => set({ threads: [t, ...get().threads] }),
-  upvoteThread: (id) => set({ threads: get().threads.map(t => t.id === id ? { ...t, upvotes: t.upvotes + 1 } : t) }),
-  replyThread: (id, reply) => set({ threads: get().threads.map(t => t.id === id ? { ...t, replies: [...t.replies, reply] } : t) }),
-  toggleBingo: (idx) => {
-    const grid = [...get().bingoGrid]
-    grid[idx] = { ...grid[idx], completed: !grid[idx].completed }
-    set({ bingoGrid: grid })
+export const useSocialStore = create<SocialState>()(persist((set, get) => {
+  const patchDay = (d: Partial<DailyState>) => set({ daily: { ...get().daily, ...d } })
+  return {
+    threads: initialThreads(),
+    bingoGrid: BINGO_PROMPTS.map(text => ({ text, completed: false })),
+    events: makeEvents(),
+    daily: freshDay(),
+    critiques: {},
+    startDay: () => {
+      if (get().daily.day !== dateKey()) set({ daily: freshDay() })
+      if (get().events.some(e => e.date < dateKey())) set({ events: makeEvents() })
+    },
+    addThread: (t) => set({ threads: [t, ...get().threads] }),
+    upvoteThread: (id) => set({
+      threads: get().threads.map(t => (t.id === id
+        ? { ...t, upvotes: t.upvotes + (t.upvotedByMe ? -1 : 1), upvotedByMe: !t.upvotedByMe }
+        : t)),
+    }),
+    replyThread: (id, author, text) => set({
+      threads: get().threads.map(t => (t.id === id
+        ? { ...t, replies: [...t.replies, { id: `r-${Date.now()}`, author, text, timestamp: Date.now() }] }
+        : t)),
+    }),
+    toggleBingo: (idx) => set({ bingoGrid: get().bingoGrid.map((c, i) => (i === idx ? { ...c, completed: !c.completed } : c)) }),
+    rsvpEvent: (id) => set({
+      events: get().events.map(e => (e.id === id ? { ...e, rsvped: !e.rsvped, attendees: e.attendees + (e.rsvped ? -1 : 1) } : e)),
+    }),
+    revealMystery: () => patchDay({ mysteryRevealed: true }),
+    voteThisOrThat: (choice) => { if (!get().daily.thisOrThatVote) patchDay({ thisOrThatVote: choice }) },
+    completeChallenge: () => patchDay({ challengeCompleted: true }),
+    doPairing: () => {
+      const r = seededRng(dayIndex() * 13)
+      patchDay({ pairing: { partnerId: MOCK_USERS[Math.floor(r() * MOCK_USERS.length)].id, theme: today(THEMES) } })
+    },
+    addCritique: (momentId, critique) => set({
+      critiques: { ...get().critiques, [momentId]: [...(get().critiques[momentId] ?? []), critique] },
+    }),
+  }
+}, {
+  name: 'adda-social',
+  version: 1,
+  migrate: (raw) => {
+    const s = raw as Partial<SocialState>
+    const mine = (s.threads ?? []).filter(t => !t.id.startsWith('thread-'))
+      .map(t => ({ ...t, authorAvatar: migrateAvatar(t.authorAvatar) }))
+    const done = new Set((s.bingoGrid ?? []).flatMap((c, i) => (c.completed ? [i] : [])))
+    return {
+      threads: [...mine, ...initialThreads()],
+      bingoGrid: BINGO_PROMPTS.map((text, i) => ({ text, completed: done.has(i) })),
+      events: makeEvents(), daily: freshDay(), critiques: {},
+    } as unknown as SocialState
   },
-  rsvpEvent: (id) => set({ events: get().events.map(e => e.id === id ? { ...e, rsvped: !e.rsvped, attendees: e.attendees + (e.rsvped ? -1 : 1) } : e) }),
-  revealMystery: () => set({ mysteryRevealed: true }),
-  voteThisOrThat: (choice) => {
-    if (get().thisOrThatVote) return
-    set({
-      thisOrThatVote: choice,
-      thisOrThatA: get().thisOrThatA + (choice === 'A' ? 1 : 0),
-      thisOrThatB: get().thisOrThatB + (choice === 'B' ? 1 : 0),
-    })
-  },
-  completeChallenge: () => set({ challengeCompleted: true }),
-  doPairing: (username) => {
-    const others = MOCK_USERS.filter(u => u.username !== username)
-    const partner = others[Math.floor(seeded(dayNum * 13 + username.length) * others.length)]
-    const themes = ['Redesign a street sign', 'Chai cup as a character', 'Campus in 2050', 'Your mood today as a color palette']
-    set({ pairingResult: { user1: username, user2: partner.username, theme: themes[dayNum % themes.length] } })
-  },
-}), { name: 'adda-social' }))
-
-export function getTodayThisOrThat() {
-  const pair = THIS_OR_THAT_PAIRS[dayNum % THIS_OR_THAT_PAIRS.length]
-  return { optionA: pair[0], optionB: pair[1] }
-}
-
-export function getTodayChallenge() {
-  return CHALLENGES[dayNum % CHALLENGES.length]
-}
+}))

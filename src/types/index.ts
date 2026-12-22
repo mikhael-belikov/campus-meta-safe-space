@@ -1,12 +1,14 @@
 export type Role = 'Student' | 'Teacher'
 export type Screen = 'login' | 'splash' | 'avatar-studio' | 'home' | 'hub'
-export type EyeStyle = 'classic' | 'sleepy' | 'sparkle' | 'wink' | 'determined'
+export type Expression = 'happy' | 'focused' | 'giggly' | 'sleepy' | 'wink' | 'starry'
+export type FaceMode = Expression | 'fainted'
 export type MouthStyle = 'smile' | 'open' | 'cat' | 'line' | 'surprised'
-export type Accessory = 'none' | 'sprout' | 'crown' | 'glasses' | 'headphones' | 'beret' | 'bowtie' | 'halo'
+export type Accessory = 'none' | 'sprout' | 'crown' | 'glasses' | 'beret' | 'beanie' | 'headphones' | 'bowtie' | 'halo'
+export type HeldProp = 'none' | 'sketchbook' | 'chai' | 'laptop' | 'cards'
 export type BlobPreset = 'round' | 'drop' | 'cube' | 'star' | 'tall'
-export type SculptTool = 'inflate' | 'pinch' | 'smooth' | 'flatten' | 'grab' | 'reset'
-export type BlobFinish = 'matte' | 'jelly' | 'iridescent'
-export type MoodMode = 'dreamscape' | 'dim-eerie'
+export type SculptTool = 'inflate' | 'pinch' | 'smooth' | 'flatten' | 'grab'
+export type BlobFinish = 'plush' | 'jelly' | 'clay'
+export type MoodMode = 'dreamscape' | 'eerie'
 export type TaskCategory = 'art' | 'doodle' | 'quote' | 'photography' | 'poster' | 'story'
 
 export interface AvatarState {
@@ -14,12 +16,11 @@ export interface AvatarState {
   displacements: number[]
   color: string
   finish: BlobFinish
-  eyeStyle: EyeStyle
-  eyeColor: string
+  expression: Expression
   mouthStyle: MouthStyle
   accessory: Accessory
+  prop: HeldProp
   hasBlush: boolean
-  hasSprout: boolean
 }
 
 export interface UserProfile {
@@ -31,7 +32,9 @@ export interface UserProfile {
   avatar: AvatarState
   chaiPoints: number
   dailyStreak: number
+  lastStreakDate?: string
   anonymous: boolean
+  onboarded: boolean
   joinedAt: number
   course: string
 }
@@ -56,12 +59,35 @@ export interface DailyTask {
   revealed: boolean
 }
 
+export interface Critique {
+  id: string
+  author: string
+  role: Role
+  text: string
+}
+
+export interface Moment {
+  id: string
+  date: string
+  category: TaskCategory
+  title: string
+  prompt: string
+  text: string
+  author: string
+  avatar: AvatarState
+  votes: number
+  chai: number
+  imageDataUrl?: string
+  critiques: Critique[]
+}
+
 export interface ChatThread {
   id: string
   author: string
   authorAvatar: AvatarState
   text: string
   upvotes: number
+  upvotedByMe?: boolean
   anonymous: boolean
   replies: { id: string; author: string; text: string; timestamp: number }[]
   timestamp: number
@@ -81,20 +107,14 @@ export interface EventItem {
   attendees: number
 }
 
-export interface ThemePreset {
-  name: string
-  bg: string
-  surface: string
-  accent: string
-  text: string
-}
-
 export interface WidgetConfig {
   id: string
   name: string
   visible: boolean
   order: number
 }
+
+export type HubPlacement = 'top' | 'middle' | 'bottom'
 
 export interface LayoutConfig {
   theme: string
@@ -105,13 +125,7 @@ export interface LayoutConfig {
   widgets: WidgetConfig[]
   hubButtonColor: string
   hubButtonSize: 'sm' | 'md' | 'lg'
-  hubButtonPosition: number
+  hubButtonFont: string
+  hubPlacement: HubPlacement
   customButtons: { id: string; label: string; color: string; link: string }[]
-}
-
-export interface ModuleManifest {
-  id: string
-  name: string
-  course: string
-  enabled: boolean
 }

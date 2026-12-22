@@ -1,0 +1,29 @@
+:root {
+  --paper: #F5ECE0;
+  --paper-soft: #EDE0CE;
+  --paper-deep: #E2D1B8;
+  --ink: #2A1432;
+  --ink-soft: #62496A;
+  --plum: #4A2458;
+  --lavender: #9D6AB5;
+  --brass: #B88B44;
+  --brass-ink: #765419;
+  --terracotta: #B64234;
+  --terracotta-deep: #97332A;
+  --rose: #E6A8B7;
+  --moss: #486043;
+  --olive: #9C9446;
+  --gold: #E8BC4E;
+
+  --hairline: color-mix(in srgb, var(--brass) 52%, transparent);
+  --hairline-soft: color-mix(in srgb, var(--brass) 28%, transparent);
+  --accent: var(--terracotta);
+
+  --font-display: 'Fraunces', 'Iowan Old Style', Georgia, serif;
+  --font-body: 'Nunito', 'Segoe UI', sans-serif;
+
+  --lift-1: 0 1px 2px rgba(42, 20, 50, 0.12), 0 6px 18px -8px rgba(42, 20, 50, 0.28);
+  --lift-2: 0 2px 4px rgba(42, 20, 50, 0.12), 0 24px 54px -20px rgba(42, 20, 50, 0.5);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --radius: 6px;
+}
