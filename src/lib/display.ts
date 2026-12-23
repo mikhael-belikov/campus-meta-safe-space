@@ -3,7 +3,7 @@ let hz = 60
 /** Frames per second the browser is offering right now. Energy saver halves it, which is not the scene's fault. */
 export const displayHz = () => hz
 
-/** Times a few idle frames. Call it on a light page, before anything heavy is on screen. */
+/** Times a few idle frames. Call it on a light page, as the app opens. */
 export function sampleDisplay() {
   const gaps: number[] = []
   let last = 0, id = 0

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Coffee, Eye, EyeOff, Flame, Pencil, SlidersHorizontal } from 'lucide-react'
 import { luminance, readableOn } from '../../lib/color'
-import { sampleDisplay } from '../../lib/display'
 import { useAppStore } from '../../store/appStore'
 import { useAuthStore } from '../../store/authStore'
 import { useLayoutStore } from '../../store/layoutStore'
@@ -62,7 +61,6 @@ export function HomeScreen() {
     return () => watch.disconnect()
   }, [])
   useEffect(() => () => setCustomizing(false), [setCustomizing])
-  useEffect(sampleDisplay, [])
 
   const ids = useMemo(() => [...layout.widgets].sort((a, b) => a.order - b.order).filter(w => w.visible && WIDGETS[w.id]).map(w => w.id), [layout.widgets])
   const half = middle(ids, count)

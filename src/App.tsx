@@ -3,6 +3,7 @@ import { Grain } from './components/ui/Grain'
 import { HomeScreen } from './components/screens/HomeScreen'
 import { LoginScreen } from './components/screens/LoginScreen'
 import { SplashScreen } from './components/screens/SplashScreen'
+import { sampleDisplay } from './lib/display'
 import { useAppStore } from './store/appStore'
 import { useAuthStore } from './store/authStore'
 
@@ -16,6 +17,7 @@ export default function App() {
   const setScreen = useAppStore(s => s.setScreen)
   const user = useAuthStore(s => s.user)
 
+  useEffect(sampleDisplay, [])
   useEffect(() => {
     const u = useAuthStore.getState().user
     if (u) setScreen(u.onboarded ? 'home' : 'avatar-studio')

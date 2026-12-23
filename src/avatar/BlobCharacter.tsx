@@ -141,8 +141,9 @@ export function BlobCharacter({ avatar, quality = 'lobby', face, crowned = false
           <BlobMesh geometry={geometry} avatar={avatar} quality={quality} material={material} handlers={handlers} />
           <Limbs avatar={avatar} material={material} anchors={anchors} quality={quality} />
           <Face anchors={anchors} mode={mode} mouth={avatar.mouthStyle} blush={avatar.hasBlush} lift={lift} gaze={gaze} />
-          <Accessory id={crowned ? 'crown' : avatar.accessory} anchors={anchors} lift={lift} />
-          {!asleep && <HeldProp id={avatar.prop} anchors={anchors} lift={lift} />}
+          {/* Keyed so a swap mounts fresh: a reused mesh loses its material when the old one is taken away. */}
+          <Accessory key={crowned ? 'crown' : avatar.accessory} id={crowned ? 'crown' : avatar.accessory} anchors={anchors} lift={lift} />
+          {!asleep && <HeldProp key={avatar.prop} id={avatar.prop} anchors={anchors} lift={lift} />}
         </group>
       </group>
       {asleep && <Snooze />}

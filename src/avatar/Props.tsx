@@ -32,6 +32,7 @@ const mats = once(() => {
   })
   return {
     brass: new THREE.MeshStandardMaterial({ color: '#F0C062', metalness: 0.92, roughness: 0.27, emissive: '#8A5410', emissiveIntensity: 0.32 }),
+    gold: new THREE.MeshStandardMaterial({ color: '#EDB03A', metalness: 0.8, roughness: 0.4, emissive: '#C9821A', emissiveIntensity: 0.34, side: THREE.DoubleSide }),
     leaf: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.45, clearcoat: 0.3, side: THREE.DoubleSide }),
     painted: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }),
     beanie: knit('#5E7F56', [7, 2]), brim: knit('#E4A832', [16, 1]),
@@ -289,7 +290,7 @@ export function Accessory({ id, anchors, lift }: { id: AccessoryId; anchors: Anc
     case 'crown':
       return (
         <group position={[0, hatSeat(anchors, 0.1) + 0.045 + lift * 0.6, 0]} rotation={[-0.06, 0.3, 0.1]}>
-          <mesh geometry={crownGeo()} castShadow><meshStandardMaterial color="#F0C04E" metalness={1} roughness={0.2} side={THREE.DoubleSide} /></mesh>
+          <mesh geometry={crownGeo()} material={m.gold} castShadow />
           <mesh material={m.ruby} position={[0, 0.0, 0.122]} scale={[1, 1.25, 0.6]}><icosahedronGeometry args={[0.017, 1]} /></mesh>
         </group>
       )

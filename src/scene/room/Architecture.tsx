@@ -158,7 +158,7 @@ const inlayGeo = once(() => {
 })
 
 export const Architecture = memo(function Architecture() {
-  const floor = useMemo(() => new THREE.MeshPhysicalMaterial({ ...terrazzo(), color: '#D3B4BC', roughness: 0.8, clearcoat: 0.26, clearcoatRoughness: 0.4, normalScale: new THREE.Vector2(0.25, 0.25) }), [])
+  const floor = useMemo(() => new THREE.MeshPhysicalMaterial({ ...terrazzo(), color: '#D3B4BC', roughness: 0.8, specularIntensity: 0.22, clearcoat: 0.17, clearcoatRoughness: 0.55, normalScale: new THREE.Vector2(0.25, 0.25) }), [])
   const wall = useMemo(() => new THREE.MeshStandardMaterial({ ...wallMural(), side: THREE.BackSide }), [])
   const dome = useMemo(() => new THREE.MeshStandardMaterial({ map: domeFresco(), roughness: 0.9, side: THREE.BackSide }), [])
   const dado = useMemo(() => { const m = reeded(38); m.side = THREE.BackSide; return m }, [])
