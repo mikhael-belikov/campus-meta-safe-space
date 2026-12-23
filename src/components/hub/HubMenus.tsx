@@ -17,7 +17,7 @@ function Menu({ id, label, align, children }: { id: 'today' | 'look'; label: Rea
   }, [open, setMenu])
   return (
     <div className="hub-menu" ref={ref}>
-      <button type="button" className="pill" aria-expanded={open} aria-controls={`menu-${id}`} onClick={() => setMenu(open ? null : id)}>
+      <button type="button" className="pill" aria-label={id === 'today' ? 'Today' : 'Look around'} aria-expanded={open} aria-controls={`menu-${id}`} onClick={() => setMenu(open ? null : id)}>
         {label}<ChevronDown size={15} className="chev" aria-hidden />
       </button>
       {open && <div id={`menu-${id}`} className={`hub-drop paper ${align}`}>{children}</div>}
